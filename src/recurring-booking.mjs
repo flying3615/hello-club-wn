@@ -202,13 +202,18 @@ export async function runRecurringBooking({
       court,
       segments,
       tier: result.selection?.tier || null,
+      courts: result.selection?.courts || null,
       paymentStatus: result.paymentStatus,
       remoteBookingId: remote?.id || segments?.[0]?.remoteBookingId || null,
       verifiedAt: result.finishedAt || new Date().toISOString(),
       timeline: result.timeline,
       archived,
     }, task, now);
-    console.log(JSON.stringify({ status: 'recurring_success', taskId: task.id, targetDate: job.date, court, segments, remoteBookingId: remote?.id || null, report }));
+    console.log(JSON.stringify({
+      status: 'recurring_success', taskId: task.id, targetDate: job.date, court, segments,
+      remoteBookingId: remote?.id || segments?.[0]?.remoteBookingId || null,
+      courts: result.selection?.courts || null, report,
+    }));
     return { status: 'success', task, job, court, remote, report };
   }
 

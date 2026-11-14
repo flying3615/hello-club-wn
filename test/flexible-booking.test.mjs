@@ -223,3 +223,32 @@ test('a remote reader for one date only loads that month', async () => {
   await remoteBookingReaderForDate('2026-12-05', async (options) => { seen.push(options.months); return []; })();
   assert.deepEqual(seen, [['2026-12-01']]);
 });
+
+test('explains each court in priority order so a review can see why it was skipped', async () => {
+  const { explainCourts } = await import('../src/flexible-plan.mjs');
+  const grid = makeGrid({
+    'Court 4': [['08:00', '09:00'], ['11:00', '12:00']],
+    'Court 5': [['09:30', '13:30']],
+    'Court 6': [['07:00', '17:00']],
+  });
+  const courts = explainCourts(grid, { windowStart: '08:00', windowEnd: '10:00', latestEnd: '13:00', courtOrder: ORDER });
+  assert.deepEqual(courts.slice(0, 3).map((c) => c.note), [
+    '08:00 起只空到 09:00',
+    '08:00 不空，最早 09:30 起空',
+    '08:00–10:00 整段空',
+  ]);
+  assert.deepEqual(courts[0].free, [{ start: '08:00', end: '09:00' }, { start: '11:00', end: '12:00' }]);
+  assert.deepEqual(courts[1].free, [{ start: '09:30', end: '13:00' }]);
+  assert.equal(courts[3].note, '08:00–13:00 没有空位');
+  assert.deepEqual(courts.map((c) => c.priority), [1, 2, 3, 4, 5, 6]);
+});
+
+test('the flexible result carries the court explanation from planning', async () => {
+  const grid = makeGrid({ 'Court 4': [['08:00', '09:00']], 'Court 6': [['08:00', '10:00']] });
+  const logs = [];
+  const { options } = harness({ grids: [grid] });
+  const result = await submitFlexiblePlan({ ...options, log: (entry) => logs.push(entry) });
+  assert.equal(result.segments[0].court, 'Court 6');
+  assert.equal(result.courts[0].note, '08:00 起只空到 09:00');
+  assert.ok(logs.find((entry) => entry.status === 'flexible_plan').courts.length === 6);
+});

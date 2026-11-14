@@ -12,6 +12,7 @@ import { preflightRenderedBookingSlots, submitBooking } from './booking-submit.m
 import { verifiedBookingRecord } from './booking-execution.mjs';
 import { DEFAULT_CDP_ENDPOINT, validateBookingJob, validateLoopbackCdpEndpoint } from './launchd-job.mjs';
 import { existingFlexibleBookings, flexibleLatestEnd, submitFlexiblePlan } from './flexible-booking.mjs';
+import { explainCourts } from './flexible-plan.mjs';
 
 const PROJECT_DIR = path.resolve(new URL('..', import.meta.url).pathname);
 const STATE_DIR = path.join(PROJECT_DIR, 'state', 'launchd');
@@ -97,10 +98,11 @@ async function readJob(file, mode) {
   return validateBookingJob(JSON.parse(await fs.readFile(file, 'utf8')), { mode });
 }
 
-function summarizeSelection(selection) {
+function summarizeSelection(selection, courts) {
   if (!selection) return null;
-  if (selection.error) return { status: 'no_complete_interval', checked: selection.checked || [] };
-  return { status: 'candidate', court: selection.court, checked: selection.checked };
+  const extra = courts ? { courts } : {};
+  if (selection.error) return { status: 'no_complete_interval', checked: selection.checked || [], ...extra };
+  return { status: 'candidate', court: selection.court, checked: selection.checked, ...extra };
 }
 
 export async function selectActionableCourt({
@@ -193,9 +195,14 @@ export async function submitWithCourtFallback({
   let { grid, gridRoot } = opening;
   const attemptsByCourt = new Map();
   let lastError = null;
+  let courts = null;
   for (let attempt = 1; attempt <= MAX_SUBMIT_ATTEMPTS; attempt += 1) {
     assertDeadline(deadline, now());
     const exclude = new Set([...attemptsByCourt].filter(([, count]) => count >= MAX_ATTEMPTS_PER_COURT).map(([court]) => court));
+    if (attempt === 1) {
+      courts = explainCourts(grid, { windowStart: job.start, windowEnd: job.end, latestEnd: job.end, courtOrder: job.courtOrder });
+      log({ status: 'court_scan', courts });
+    }
     let selection;
     try {
       selection = await select({ scope: gridRoot || page, grid, job, exclude });
@@ -210,7 +217,7 @@ export async function submitWithCourtFallback({
         context, page, job, grid, gridRoot, court: selection.court, priorBookings, mark, ...(read ? { read } : {}),
         assertDeadline: () => assertDeadline(deadline, now()),
       });
-      return { outcome, selection, attempts: attempt };
+      return { outcome, selection, attempts: attempt, courts };
     } catch (error) {
       if (error?.code !== 'pre_confirm_failed') throw error;
       lastError = error;
@@ -277,7 +284,7 @@ async function runFlexibleExecute({ context, job, mode, startedAt, deadline, now
   return {
     status: 'booking_verified', mode, jobId: job.id, timestamp: startedAt, startedAt,
     finishedAt: verifiedAt,
-    selection: { status: 'candidate', court: result.segments[0].court, checked: [], tier: result.tier, segments: result.segments, incompleteReason: result.incompleteReason },
+    selection: { status: 'candidate', court: result.segments[0].court, checked: [], tier: result.tier, segments: result.segments, courts: result.courts, incompleteReason: result.incompleteReason },
     paymentStatus: result.segments[0].paymentStatus,
   };
 }
@@ -352,7 +359,7 @@ export async function runLaunchdJob({ jobFile, mode, cdpEndpoint = DEFAULT_CDP_E
       const priorBookings = await priorBookingsBeforeOpening(job, { now, read });
       const opening = await waitForOpenSelection({ context, job, now, mark });
       assertDeadline(deadline, now());
-      const { outcome, selection } = await submitWithCourtFallback({
+      const { outcome, selection, courts } = await submitWithCourtFallback({
         context, opening, job, deadline, now, priorBookings, mark, read,
         log: (entry) => console.log(JSON.stringify({ ...entry, jobId: job.id, timestamp: new Date().toISOString() })),
       });
@@ -362,7 +369,7 @@ export async function runLaunchdJob({ jobFile, mode, cdpEndpoint = DEFAULT_CDP_E
       return {
         status: 'booking_verified', mode, jobId: job.id, timestamp: startedAt, startedAt,
         firstGridAt: firstGridAt(), finishedAt: verifiedAt,
-        selection: summarizeSelection(selection), paymentStatus: outcome.paymentStatus,
+        selection: summarizeSelection(selection, courts), paymentStatus: outcome.paymentStatus,
         remoteBookingId: outcome.remoteBookingId || null, timeline,
       };
     }

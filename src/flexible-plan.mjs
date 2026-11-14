@@ -146,3 +146,32 @@ export function maskGrid(grid, blocked) {
 export function segmentsOverlap(left, right) {
   return toMinutes(left.start) < toMinutes(right.end) && toMinutes(right.start) < toMinutes(left.end);
 }
+
+/**
+ * Per-court free time inside [windowStart, latestEnd), in court priority order, with a
+ * short reason. Written to the run log and report so a later review can see why a
+ * higher-priority court was not chosen.
+ */
+export function explainCourts(grid, { windowStart, windowEnd, latestEnd, courtOrder }) {
+  const start = toMinutes(windowStart);
+  const end = toMinutes(windowEnd);
+  const limit = toMinutes(latestEnd);
+  const byCourt = availabilityIndex(grid);
+  return courtOrder.map((court, index) => {
+    const free = byCourt.get(court) || new Set();
+    const runs = [];
+    for (let cursor = start; cursor < limit; cursor += SLOT_MINUTES) {
+      if (!free.has(cursor)) continue;
+      const last = runs.at(-1);
+      if (last && toMinutes(last.end) === cursor) last.end = formatMinutes(cursor + SLOT_MINUTES);
+      else runs.push({ start: formatMinutes(cursor), end: formatMinutes(cursor + SLOT_MINUTES) });
+    }
+    const fromStart = runs.find((run) => run.start === windowStart);
+    let note;
+    if (fromStart && toMinutes(fromStart.end) >= end) note = `${windowStart}–${windowEnd} 整段空`;
+    else if (fromStart) note = `${windowStart} 起只空到 ${fromStart.end}`;
+    else if (runs.length) note = `${windowStart} 不空，最早 ${runs[0].start} 起空`;
+    else note = `${windowStart}–${latestEnd} 没有空位`;
+    return { court, priority: index + 1, free: runs, note };
+  });
+}

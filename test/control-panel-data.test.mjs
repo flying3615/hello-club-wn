@@ -253,3 +253,15 @@ test('keeps only known phase labels and safe fields in a run timeline', async ()
     { label: 'confirm_clicked', at: '2026-11-14T18:00:02.400Z', court: 'Court 4', start: '08:00' },
   ]);
 });
+
+test('keeps a sanitized per-court explanation in recurring reports', async () => {
+  const { publicRecurringReport } = await import('../src/control-panel-data.mjs');
+  const report = publicRecurringReport({
+    status: 'success', targetDate: '2026-11-22',
+    courts: [
+      { court: 'Court 4', priority: 1, free: [{ start: '08:00', end: '09:00' }, { start: 'bad', end: 'x' }], note: '08:00 起只空到 09:00', extra: 1 },
+      { court: 'Nope', priority: 2, free: [], note: 'x' },
+    ],
+  });
+  assert.deepEqual(report.courts, [{ court: 'Court 4', priority: 1, free: [{ start: '08:00', end: '09:00' }], note: '08:00 起只空到 09:00' }]);
+});

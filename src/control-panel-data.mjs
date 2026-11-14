@@ -57,6 +57,20 @@ export function publicTimeline(timeline) {
     });
 }
 
+export function publicCourts(courts) {
+  if (!Array.isArray(courts)) return undefined;
+  return courts.slice(0, 6)
+    .filter((item) => COURT.test(item?.court || ''))
+    .map((item) => ({
+      court: item.court,
+      priority: Number.isInteger(item.priority) ? item.priority : null,
+      free: (Array.isArray(item.free) ? item.free : []).slice(0, 24)
+        .filter((run) => HHMM.test(run?.start || '') && HHMM.test(run?.end || ''))
+        .map((run) => ({ start: run.start, end: run.end })),
+      note: typeof item.note === 'string' ? item.note.slice(0, 60) : '',
+    }));
+}
+
 function publicAttempts(attempts) {
   if (!Array.isArray(attempts)) return typeof attempts === 'number' ? attempts : undefined;
   return attempts.slice(0, 40).map((item) => ({
@@ -95,7 +109,7 @@ export function publicAdjacent(adjacent) {
 }
 
 export function publicRecurringReport(report) {
-  const safe = pick(report, ['status', 'targetDate', 'court', 'paymentStatus', 'remoteBookingId', 'error', 'verifiedAt', 'adjacent', 'segments', 'tier', 'attempts', 'timeline']);
+  const safe = pick(report, ['status', 'targetDate', 'court', 'paymentStatus', 'remoteBookingId', 'error', 'verifiedAt', 'adjacent', 'segments', 'tier', 'attempts', 'timeline', 'courts']);
   if (!safe?.status || !['success', 'failed'].includes(safe.status) || !/^\d{4}-\d{2}-\d{2}$/.test(safe.targetDate || '')) return null;
   if (safe.court !== undefined && !/^Court [1-6]$/.test(safe.court)) delete safe.court;
   if (safe.paymentStatus !== undefined && !['free', 'unpaid_hold', 'paid'].includes(safe.paymentStatus)) delete safe.paymentStatus;
@@ -110,6 +124,10 @@ export function publicRecurringReport(report) {
   if (safe.tier !== undefined && !['full_window', 'longest_from_start', 'later_start'].includes(safe.tier)) delete safe.tier;
   if (safe.attempts !== undefined) safe.attempts = publicAttempts(safe.attempts);
   if (safe.timeline !== undefined) safe.timeline = publicTimeline(safe.timeline);
+  if (safe.courts !== undefined) {
+    const courts = publicCourts(safe.courts);
+    if (courts?.length) safe.courts = courts; else delete safe.courts;
+  }
   if (safe.job === undefined && report?.job && typeof report.job === 'object') {
     const window = pick(report.job, ['start', 'end']);
     if (HHMM.test(window?.start || '') && HHMM.test(window?.end || '')) safe.window = window;

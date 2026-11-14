@@ -1,7 +1,7 @@
 import { submitBooking, verifySubmittedBookings } from './booking-submit.mjs';
 import { readRemoteBookings } from './remote-bookings.mjs';
 import { reloadTargetGrid } from './opening-watch.mjs';
-import { maskGrid, planContinuation, planFlexibleBooking, segmentsOverlap, toMinutes } from './flexible-plan.mjs';
+import { explainCourts, maskGrid, planContinuation, planFlexibleBooking, segmentsOverlap, toMinutes } from './flexible-plan.mjs';
 import { normalizedParticipantSet } from './booking-intent.mjs';
 import { listDateIntentFences, reconcileIntentFence } from './intent-fence.mjs';
 import { peakWindowForDate } from './peak-time.mjs';
@@ -84,6 +84,8 @@ export async function submitFlexiblePlan({
   const blocked = [];
   let lastError = null;
   let tier = null;
+  // What every court looked like when the (first successful) plan was made.
+  let courts = null;
   const bookedMinutes = () => booked.reduce((total, item) => total + toMinutes(item.segment.end) - toMinutes(item.segment.start), 0);
 
   for (let attempt = 1; attempt <= MAX_FLEXIBLE_ATTEMPTS; attempt += 1) {
@@ -98,12 +100,14 @@ export async function submitFlexiblePlan({
         windowStart: job.start, windowEnd: job.end, latestEnd, courtOrder: job.courtOrder, maxSegments,
       });
       if (!plan) {
+        log({ status: 'flexible_no_plan', courts: explainCourts(usable, { windowStart: job.start, windowEnd: job.end, latestEnd, courtOrder: job.courtOrder }) });
         const reason = `No available court time on ${job.date} from ${job.start} before ${latestEnd}`;
         throw new Error(lastError ? `${reason}; previous attempt: ${lastError.message}` : reason);
       }
       tier = plan.tier;
       next = plan.segments[0];
-      log({ status: 'flexible_plan', tier: plan.tier, segments: plan.segments });
+      courts = explainCourts(usable, { windowStart: job.start, windowEnd: job.end, latestEnd, courtOrder: job.courtOrder });
+      log({ status: 'flexible_plan', tier: plan.tier, segments: plan.segments, courts });
     } else {
       next = planContinuation(usable, {
         from: booked.at(-1).segment.end, remainingMinutes: windowMinutes - bookedMinutes(), latestEnd, courtOrder: job.courtOrder,
@@ -156,6 +160,7 @@ export async function submitFlexiblePlan({
   });
   return {
     tier,
+    courts,
     segments,
     unverified,
     minutes: segments.reduce((total, item) => total + toMinutes(item.end) - toMinutes(item.start), 0),

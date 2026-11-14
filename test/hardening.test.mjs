@@ -166,6 +166,27 @@ test('falls back to the next court when a court fails before CONFIRM BOOKING', a
   assert.equal(result.selection.court, 'Court 5');
 });
 
+test('the fixed-interval path logs and returns the availability of every court once', async () => {
+  const logs = [];
+  const slots = (free) => Array.from({ length: 48 }, (_, i) => {
+    const start = `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`;
+    const endMin = i * 30 + 30;
+    return { start, end: `${String(Math.floor(endMin / 60) % 24).padStart(2, '0')}:${endMin % 60 ? '30' : '00'}`, available: free(i) };
+  });
+  const grid = ['Court 4', 'Court 5', 'Court 6'].map((court) => ({ court, slots: slots((i) => court === 'Court 5' && i >= 31 && i < 34) }));
+  const result = await submitWithCourtFallback({
+    context: {}, opening: { page: {}, grid, gridRoot: 'r' },
+    job: { ...job, start: '15:30', end: '17:00' }, deadline: 10_000, now: () => 0,
+    select: async () => ({ court: 'Court 5', checked: ['Court 4', 'Court 5'] }),
+    submit: async ({ court }) => ({ court, paymentStatus: 'free' }),
+    reload: async () => assert.fail('no reload'),
+    log: (entry) => logs.push(entry),
+  });
+  assert.equal(result.courts[0].note, '15:30–17:00 没有空位');
+  assert.equal(result.courts[1].note, '15:30–17:00 整段空');
+  assert.equal(logs.filter((entry) => entry.status === 'court_scan').length, 1);
+});
+
 test('never falls back after an error at or after CONFIRM BOOKING', async () => {
   let submits = 0;
   await assert.rejects(submitWithCourtFallback({

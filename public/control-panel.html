@@ -113,6 +113,13 @@
     .bar.booked { background: var(--booked); color: var(--surface); font-size: 12px; font-weight: 600; display: flex; align-items: center; padding-left: 8px; white-space: nowrap; border-radius: 4px; }
     .lanes-body { position: relative; }
     .target-band { position: absolute; top: -4px; bottom: -4px; border: 2px dashed var(--target); border-radius: 6px; pointer-events: none; }
+    .why { margin: 12px 20px 0; font-size: 13px; }
+    .why-title { color: var(--soft); margin-bottom: 4px; }
+    .why ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+    .why li { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; color: var(--soft); }
+    .why li span { color: var(--ink); }
+    .why li.picked { color: var(--ink); font-weight: 600; }
+    .why li b { color: var(--ok); font-weight: 600; }
     .lanes-caption { margin: 14px 20px -6px; font-size: 13px; color: var(--soft); }
     .diagnosis { margin: 8px 20px 0; padding: 8px 12px; border-radius: 6px; background: var(--lane); font-size: 14px; }
     .legend { display: flex; flex-wrap: wrap; gap: 16px; padding: 0 20px 16px 84px; font-size: 12px; color: var(--soft); }
@@ -356,7 +363,7 @@
       el.innerHTML = issues.length ? `<strong>需处理</strong><ul>${issues.map((text) => `<li>${esc(text)}</li>`).join('')}</ul>` : '';
     }
 
-    function lanesHtml({ window, segments = [], free = [], flexible }) {
+    function lanesHtml({ window, segments = [], free = [], flexible, freeLabel = '没订到后马上再看，当时还空着' }) {
       const startMin = Math.max(0, toMin(window.start) - 60);
       const endMin = flexible ? Math.max(toMin(window.end) + 60, 13 * 60) : toMin(window.end) + 60;
       const span = endMin - startMin;
@@ -374,7 +381,7 @@
       }).join('');
       const band = `<div class="target-band" style="left:calc(var(--name) + (100% - var(--name)) * ${(toMin(window.start) - startMin) / span});width:calc((100% - var(--name)) * ${(toMin(window.end) - toMin(window.start)) / span})"></div>`;
       return `<p class="lanes-caption">每一行是一个场地，横向是当天的时间。</p><div class="lanes"><div class="axis"><span></span><div class="axis-ticks">${ticks.join('')}</div></div><div class="lanes-body">${lanes}${band}</div></div>
-        <div class="legend"><span><i class="k-target"></i>想订的时间</span>${segments.length ? '<span><i class="k-booked"></i>订到了</span>' : ''}${free.length ? '<span><i class="k-free"></i>没订到后马上再看，当时还空着</span>' : ''}</div>`;
+        <div class="legend"><span><i class="k-target"></i>想订的时间</span>${segments.length ? '<span><i class="k-booked"></i>订到了</span>' : ''}${free.length ? `<span><i class="k-free"></i>${esc(freeLabel)}</span>` : ''}</div>`;
     }
 
     // Turns the free runs scanned after a failure into a plain verdict: was there a court?
@@ -423,9 +430,23 @@
         diagnosis = diagnose(window, report.adjacent?.runs || []);
       }
       const chips = segments.length ? `<div class="chips">${segments.map((s) => `<span class="chip">${esc(courtName(s.court))} ${esc(s.start)}–${esc(s.end)}${s.paymentStatus ? `<small>${esc(PAY[s.paymentStatus] || '')}</small>` : ''}</span>`).join('')}</div>` : '';
+      // Why this court: every court's free time when the plan was made, in priority order.
+      const courtsHtml = Array.isArray(report.courts) && report.courts.length
+        ? `<div class="why"><div class="why-title">当时各场地（按优先级）</div><ul>${report.courts.map((c) => {
+            const picked = segments.some((s) => s.court === c.court);
+            return `<li class="${picked ? 'picked' : ''}"><span>${esc(courtName(c.court))}</span>${esc(c.note)}${picked ? '<b>订了这个</b>' : ''}</li>`;
+          }).join('')}</ul></div>`
+        : '';
       const attemptsHtml = attempts.length ? `<details class="attempts"><summary>重试了 ${attempts.length} 次</summary><ol>${attempts.map((a) => `<li>${esc(clock(a.at))} ${esc(a.error || '')}</li>`).join('')}</ol></details>` : '';
-      el.innerHTML = `<div class="result-top">${top}</div>${copy ? `<p class="result-copy">${esc(copy)}</p>` : ''}${diagnosis ? `<p class="diagnosis">${esc(diagnosis)}</p>` : ''}${chips}
-        ${lanesHtml({ window, segments: report.status === 'success' ? segments : [], free: report.adjacent?.runs || [], flexible: task.flexible })}${attemptsHtml}`;
+      el.innerHTML = `<div class="result-top">${top}</div>${copy ? `<p class="result-copy">${esc(copy)}</p>` : ''}${diagnosis ? `<p class="diagnosis">${esc(diagnosis)}</p>` : ''}${chips}${courtsHtml}
+        ${lanesHtml({
+          window,
+          segments: report.status === 'success' ? segments : [],
+          // After a failure: the scan taken right after. After a success: what was free when the plan was made.
+          free: report.adjacent?.runs || (report.courts || []).flatMap((c) => c.free.map((r) => ({ court: c.court, ...r }))),
+          freeLabel: report.adjacent?.runs ? '没订到后马上再看，当时还空着' : '选场时空着',
+          flexible: task.flexible,
+        })}${attemptsHtml}`;
     }
 
     function bookingList(bookings) {

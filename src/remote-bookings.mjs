@@ -1,4 +1,4 @@
-import { connectExistingChrome } from './session.mjs';
+import { connectExistingChrome, openBackgroundPage } from './session.mjs';
 
 const VENUE = 'Wellington North Badminton Stadium';
 const TIME_ZONE = 'Pacific/Auckland';
@@ -64,8 +64,8 @@ export function partitionRemoteBookings(records, now = new Date().toISOString())
   return { upcoming, past };
 }
 
-async function calendarMonthBookings(context, anchor) {
-  const page = await context.newPage();
+async function calendarMonthBookings(openPage, anchor) {
+  const page = await openPage();
   try {
     const payload = await new Promise(async (resolve, reject) => {
       const timeout = setTimeout(() => reject(new Error('Hello Club calendar did not return bookings in time')), 30_000);
@@ -144,7 +144,7 @@ export async function readRemoteBookings({ now = new Date().toISOString(), conne
     const verifiedAt = new Date().toISOString();
     const records = [];
     for (const anchor of months) {
-      const bookings = await calendarMonthBookings(context, anchor);
+      const bookings = await calendarMonthBookings(() => openBackgroundPage(browser, context), anchor);
       records.push(...bookings.map((booking) => remoteBookingRecord(booking, verifiedAt)).filter(Boolean));
     }
     return [...new Map(records.map((record) => [record.id, record])).values()]

@@ -31,6 +31,26 @@ export async function connectExistingChrome(endpoint = DEFAULT_CDP_ENDPOINT) {
   return { browser, context };
 }
 
+/**
+ * Opens a tab without bringing Chrome to the front (CDP Target.createTarget with
+ * background: true). Used by the panel's checks so the dedicated Chrome does not pop up.
+ * Falls back to a normal new tab if the browser does not support it.
+ */
+export async function openBackgroundPage(browser, context) {
+  try {
+    const cdp = await browser.newBrowserCDPSession();
+    try {
+      const pageEvent = context.waitForEvent('page', { timeout: 10_000 });
+      await cdp.send('Target.createTarget', { url: 'about:blank', background: true });
+      return await pageEvent;
+    } finally {
+      await cdp.detach().catch(() => {});
+    }
+  } catch {
+    return context.newPage();
+  }
+}
+
 export function isBookingContentReady(bodyText) {
   const text = String(bodyText || '').trim();
   if (!text || /^Loading(?:\.\.\.|…)/.test(text)) return false;

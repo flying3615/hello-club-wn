@@ -1,7 +1,8 @@
 // Read-only check of whether the dedicated Chrome is signed in to Hello Club.
-// It only navigates a new tab to the public booking page and reads rendered text; it never
-// reads cookies, storage, or credentials, and never clicks anything.
-import { connectExistingChrome } from './session.mjs';
+// It first reads the text of a Hello Club tab that is already open; only if there is none
+// does it open a background tab (Chrome is not brought to the front) on the booking page.
+// It never reads cookies, storage, or credentials, and never clicks anything.
+import { connectExistingChrome, openBackgroundPage } from './session.mjs';
 import { bookingUrl } from './config.mjs';
 
 const LOGIN_SIGNALS = /\b(sign in|log in|login|register)\b|登录/i;
@@ -33,21 +34,38 @@ function todayInAuckland(now) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: AUCKLAND, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }
 
-export async function probeLogin({ memberName, connect = connectExistingChrome, now = new Date() } = {}) {
+const HELLO_CLUB_HOST = /^https:\/\/bookings\.wnba\.org\.nz\//;
+const readText = (page) => page.evaluate(() => String(document.body?.innerText || '').slice(0, 20_000));
+
+export async function probeLogin({ memberName, connect = connectExistingChrome, openPage = openBackgroundPage, now = new Date() } = {}) {
   const { browser, context } = await connect();
-  const page = await context.newPage();
   try {
+    // An already-open Hello Club tab answers the question without opening anything.
+    for (const existing of context.pages().filter((candidate) => HELLO_CLUB_HOST.test(candidate.url()))) {
+      try {
+        const state = classifyLogin({ url: existing.url(), bodyText: await readText(existing), memberName });
+        if (state !== 'unknown') return state;
+      } catch {
+        // a tab that is navigating or closing: try the next one
+      }
+    }
+  } catch {
+    // fall through to a background tab
+  }
+  let page = null;
+  try {
+    page = await openPage(browser, context);
     await page.goto(bookingUrl(todayInAuckland(now)), { waitUntil: 'domcontentloaded', timeout: 20_000 });
     await page.waitForTimeout(3_000);
-    const bodyText = await page.evaluate(() => String(document.body?.innerText || '').slice(0, 20_000));
-    return classifyLogin({ url: page.url(), bodyText, memberName });
+    return classifyLogin({ url: page.url(), bodyText: await readText(page), memberName });
   } finally {
-    await page.close().catch(() => {});
+    await page?.close().catch(() => {});
     await browser.close().catch(() => {});
   }
 }
 
-export function createLoginCache({ probe = probeLogin, ttlMs = 30 * 60_000, now = () => Date.now() } = {}) {
+// Sign-in rarely changes; checking every three hours keeps the dedicated Chrome quiet.
+export function createLoginCache({ probe = probeLogin, ttlMs = 3 * 60 * 60_000, now = () => Date.now() } = {}) {
   let last = { state: 'unknown', checkedAt: null };
   let inFlight = null;
   return {

@@ -265,3 +265,47 @@ test('keeps a sanitized per-court explanation in recurring reports', async () =>
   });
   assert.deepEqual(report.courts, [{ court: 'Court 4', priority: 1, free: [{ start: '08:00', end: '09:00' }], note: '08:00 起只空到 09:00' }]);
 });
+
+test('reads sign-in from an open Hello Club tab without opening a new one', async () => {
+  const { probeLogin } = await import('../src/login-probe.mjs');
+  const tab = (url, text) => ({ url: () => url, evaluate: async () => text });
+  let opened = 0;
+  const context = { pages: () => [tab('https://www.google.com/', 'Log in'), tab('https://bookings.wnba.org.nz/bookings/x', 'Courts Yufei Liu')] };
+  const state = await probeLogin({
+    memberName: 'Yufei Liu',
+    connect: async () => ({ browser: { close: async () => {} }, context }),
+    openPage: async () => { opened += 1; throw new Error('must not open'); },
+  });
+  assert.equal(state, 'signed_in');
+  assert.equal(opened, 0);
+});
+
+test('falls back to a background tab when no Hello Club tab is open', async () => {
+  const { probeLogin } = await import('../src/login-probe.mjs');
+  let closed = false;
+  const page = {
+    goto: async () => {}, waitForTimeout: async () => {}, url: () => 'https://bookings.wnba.org.nz/bookings/x',
+    evaluate: async () => 'Courts Log in', close: async () => { closed = true; },
+  };
+  const state = await probeLogin({
+    memberName: 'Yufei Liu',
+    connect: async () => ({ browser: { close: async () => {} }, context: { pages: () => [] } }),
+    openPage: async () => page,
+  });
+  assert.equal(state, 'signed_out');
+  assert.equal(closed, true);
+});
+
+test('checks sign-in at most every three hours by default', async () => {
+  const { createLoginCache } = await import('../src/login-probe.mjs');
+  let probes = 0;
+  let clock = Date.parse('2026-11-15T03:00:00Z'); // 16:00 NZDT
+  const cache = createLoginCache({ probe: async () => { probes += 1; return 'signed_in'; }, now: () => clock });
+  await cache.get({ memberName: 'Yufei Liu' });
+  clock += 2 * 60 * 60_000;
+  await cache.get({ memberName: 'Yufei Liu' });
+  assert.equal(probes, 1);
+  clock += 61 * 60_000;
+  await cache.get({ memberName: 'Yufei Liu' });
+  assert.equal(probes, 2);
+});

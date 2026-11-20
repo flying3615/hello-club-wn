@@ -14,26 +14,27 @@ function availability(court, slots) {
 
 test('chooses the first preferred court with a complete interval', () => {
   const result = chooseCourt([
-    availability('Court 4', [slot('22:00', '22:30'), slot('22:30', '23:00', false)]),
+    availability('Court 4', [slot('22:00', '22:30'), slot('22:30', '23:00')]),
     availability('Court 5', [slot('22:00', '22:30'), slot('22:30', '23:00')]),
-    availability('Court 6', [slot('22:00', '22:30'), slot('22:30', '23:00')]),
+    availability('Court 6', [slot('22:00', '22:30'), slot('22:30', '23:00', false)]),
   ], target);
 
   assert.equal(result.court, 'Court 5');
   assert.equal(result.reason, 'complete_interval');
 });
 
-test('falls back to Courts 1–3 only after Courts 4–6 fail', () => {
-  const blocked = ['Court 4', 'Court 5', 'Court 6'].map((court) =>
+test('tries courts from 6 down to 1', () => {
+  const blocked = ['Court 6', 'Court 5', 'Court 4', 'Court 3'].map((court) =>
     availability(court, [slot('22:00', '22:30'), slot('22:30', '23:00', false)]),
   );
   const result = chooseCourt([
     ...blocked,
     availability('Court 1', [slot('22:00', '22:30'), slot('22:30', '23:00')]),
+    availability('Court 2', [slot('22:00', '22:30'), slot('22:30', '23:00')]),
   ], target);
 
-  assert.equal(result.court, 'Court 1');
-  assert.deepEqual(result.checked, ['Court 4', 'Court 5', 'Court 6', 'Court 1']);
+  assert.equal(result.court, 'Court 2');
+  assert.deepEqual(result.checked, ['Court 6', 'Court 5', 'Court 4', 'Court 3', 'Court 2']);
 });
 
 test('rejects a partial interval even when one half-hour is free', () => {
@@ -52,6 +53,6 @@ test('keeps every available court in preference order for rendered-slot prefligh
     availability('Court 6', [slot('22:00', '22:30'), slot('22:30', '23:00')]),
   ], target);
 
-  assert.deepEqual(result, ['Court 4', 'Court 6']);
+  assert.deepEqual(result, ['Court 6', 'Court 4']);
 });
 

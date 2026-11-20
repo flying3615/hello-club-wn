@@ -90,7 +90,7 @@ test('derives a validated future job and its exact prewarm timestamps', () => {
   assert.equal(job.latestStart, '2026-10-26T18:05:00.000Z');
   assert.equal(job.submit, true);
   assert.equal(job.bookingType, 'Stadium Pass - Singles');
-  assert.deepEqual(job.courtOrder, ['Court 4', 'Court 5', 'Court 6', 'Court 1', 'Court 2', 'Court 3']);
+  assert.deepEqual(job.courtOrder, ['Court 6', 'Court 5', 'Court 4', 'Court 3', 'Court 2', 'Court 1']);
 });
 
 test('builds a read-only watch job by default and honors explicit overrides', () => {

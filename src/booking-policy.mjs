@@ -1,10 +1,10 @@
 const DEFAULT_COURT_ORDER = Object.freeze([
-  'Court 4',
-  'Court 5',
   'Court 6',
-  'Court 1',
-  'Court 2',
+  'Court 5',
+  'Court 4',
   'Court 3',
+  'Court 2',
+  'Court 1',
 ]);
 
 function toMinutes(value) {

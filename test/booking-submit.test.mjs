@@ -290,3 +290,31 @@ test('clicks a 30-minute single cell only once', async () => {
     { name: 'slot', click: true },
   ]);
 });
+
+test('waits for the linked member list instead of failing on the first look', async () => {
+  const { chooseLinkedMember } = await import('../src/booking-submit.mjs');
+  let looks = 0;
+  const modal = { evaluate: async () => (++looks < 4 ? { selected: false, matches: 0, groups: ['Booking type'], linked: null } : { selected: true }) };
+  let clock = 0;
+  const result = await chooseLinkedMember(modal, 'Zijia Liu', { now: () => clock, sleep: async (ms) => { clock += ms; } });
+  assert.equal(result.selected, true);
+  assert.equal(looks, 4);
+});
+
+test('gives up with what the picker showed once the wait runs out', async () => {
+  const { chooseLinkedMember } = await import('../src/booking-submit.mjs');
+  const modal = { evaluate: async () => ({ selected: false, matches: 0, groups: ['Players'], linked: ['Someone Else'], notice: null }) };
+  let clock = 0;
+  await assert.rejects(
+    chooseLinkedMember(modal, 'Zijia Liu', { timeoutMs: 1_000, now: () => clock, sleep: async (ms) => { clock += ms; } }),
+    /not found uniquely \(groups=\[Players\]; linked=\[Someone Else\]; matches=0\)/,
+  );
+});
+
+test('stops at once when two linked members share the name', async () => {
+  const { chooseLinkedMember } = await import('../src/booking-submit.mjs');
+  let looks = 0;
+  const modal = { evaluate: async () => { looks += 1; return { selected: false, matches: 2, groups: [], linked: ['Zijia Liu', 'Zijia Liu'] }; } };
+  await assert.rejects(chooseLinkedMember(modal, 'Zijia Liu', { sleep: async () => {} }), /matches=2/);
+  assert.equal(looks, 1);
+});

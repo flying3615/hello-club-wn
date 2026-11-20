@@ -184,28 +184,49 @@ function assertVenue(text) {
   }
 }
 
-async function chooseLinkedMember(modal, name) {
-  const result = await modal.evaluate((root, target) => {
-    const norm = (value) => (value || '').replace(/\s+/g, ' ').trim().toLowerCase();
-    const clean = (value) => (value || '').replace(/\s+/g, ' ').trim();
-    const groups = [...root.querySelectorAll('.Group')];
-    const group = groups.find((item) => norm(item.querySelector('.Label')?.textContent) === 'linked members');
-    const matches = group ? [...group.querySelectorAll('icon-label')].filter((item) => (
-      norm(item.querySelector('.IconLabel-text')?.textContent) === norm(target)
-    )) : [];
-    if (matches.length === 1) {
-      matches[0].click();
-      return { selected: true };
-    }
-    // Diagnostics only: what the picker actually offered (group titles and member names).
-    return {
-      selected: false,
-      groups: groups.map((item) => clean(item.querySelector('.Label')?.textContent)).filter(Boolean).slice(0, 10),
-      linked: group ? [...group.querySelectorAll('.IconLabel-text')].map((item) => clean(item.textContent)).slice(0, 20) : null,
-      matches: matches.length,
-      notice: clean(root.innerText).match(/[^.\n]*(limit|maximum|expired|not eligible|membership|already)[^.\n]*/i)?.[0]?.slice(0, 160) || null,
-    };
-  }, name);
+// Runs inside the dialog. Selects the linked member if the list is rendered; otherwise
+// reports what is there so the caller can wait or explain the failure.
+function linkedMemberProbe(root, target) {
+  const norm = (value) => (value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const clean = (value) => (value || '').replace(/\s+/g, ' ').trim();
+  const alreadySelected = [...root.querySelectorAll('.MemberPicker > .Input .IconLabel-text')]
+    .some((node) => {
+      const copy = node.cloneNode(true);
+      copy.querySelectorAll('a, .Icon').forEach((child) => child.remove());
+      return norm(copy.textContent) === norm(target);
+    });
+  if (alreadySelected) return { selected: true, alreadySelected: true };
+  const groups = [...root.querySelectorAll('.Group')];
+  const group = groups.find((item) => norm(item.querySelector('.Label')?.textContent) === 'linked members');
+  const matches = group ? [...group.querySelectorAll('icon-label')].filter((item) => (
+    norm(item.querySelector('.IconLabel-text')?.textContent) === norm(target)
+  )) : [];
+  if (matches.length === 1) {
+    matches[0].click();
+    return { selected: true };
+  }
+  return {
+    selected: false,
+    matches: matches.length,
+    groups: groups.map((item) => clean(item.querySelector('.Label')?.textContent)).filter(Boolean).slice(0, 10),
+    linked: group ? [...group.querySelectorAll('.IconLabel-text')].map((item) => clean(item.textContent)).slice(0, 20) : null,
+    notice: clean(root.innerText).match(/[^.\n]*(limit|maximum|expired|not eligible|membership|already)[^.\n]*/i)?.[0]?.slice(0, 160) || null,
+  };
+}
+
+/**
+ * The member step loads its list asynchronously; at the 07:00 rush it can take well over
+ * the fixed pause after Next. Poll until the linked member is rendered (or already
+ * selected) instead of giving up on the first look. Two matching names stop at once.
+ */
+export async function chooseLinkedMember(modal, name, { timeoutMs = 8_000, pollMs = 200, now = () => Date.now(), sleep = pause } = {}) {
+  const deadline = now() + timeoutMs;
+  let result;
+  for (;;) {
+    result = await modal.evaluate(linkedMemberProbe, name);
+    if (result.selected || result.matches > 1 || now() >= deadline) break;
+    await sleep(pollMs);
+  }
   if (!result.selected) {
     const detail = [
       `groups=[${(result.groups || []).join(', ')}]`,
@@ -215,6 +236,7 @@ async function chooseLinkedMember(modal, name) {
     ].filter(Boolean).join('; ');
     throw new Error(`Required linked member was not found uniquely (${detail})`);
   }
+  return result;
 }
 
 export function normalizeMemberNames(rows) {

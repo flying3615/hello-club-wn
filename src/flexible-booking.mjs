@@ -134,7 +134,7 @@ export async function submitFlexiblePlan({
       const count = (failures.get(key) || 0) + 1;
       failures.set(key, count);
       if (count >= 2) blocked.push(next);
-      log({ status: 'segment_attempt_failed', ...next, attempt, error: String(error.message).slice(0, 300) });
+      log({ status: 'segment_attempt_failed', ...next, attempt, error: String(error.message).slice(0, 900) });
     }
 
     if (booked.length && (booked.length >= maxSegments || bookedMinutes() >= windowMinutes)) break;

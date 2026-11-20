@@ -221,7 +221,7 @@ export async function submitWithCourtFallback({
     } catch (error) {
       if (error?.code !== 'pre_confirm_failed') throw error;
       lastError = error;
-      log({ status: 'court_attempt_failed', court: selection.court, attempt, error: String(error.message).slice(0, 300) });
+      log({ status: 'court_attempt_failed', court: selection.court, attempt, error: String(error.message).slice(0, 900) });
       assertDeadline(deadline, now());
       ({ grid, gridRoot } = await reload({ page, date: job.date }));
     }

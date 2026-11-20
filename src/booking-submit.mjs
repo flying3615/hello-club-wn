@@ -22,7 +22,7 @@ export class SlotActionabilityError extends Error {
 
 export class PreConfirmBookingError extends Error {
   constructor(court, cause) {
-    super(`Booking flow failed before CONFIRM BOOKING on ${court}: ${String(cause?.message || cause).slice(0, 300)}`);
+    super(`Booking flow failed before CONFIRM BOOKING on ${court}: ${String(cause?.message || cause).slice(0, 800)}`);
     this.name = 'PreConfirmBookingError';
     this.code = 'pre_confirm_failed';
     this.court = court;
@@ -185,17 +185,36 @@ function assertVenue(text) {
 }
 
 async function chooseLinkedMember(modal, name) {
-  const selected = await modal.evaluate((root, target) => {
+  const result = await modal.evaluate((root, target) => {
     const norm = (value) => (value || '').replace(/\s+/g, ' ').trim().toLowerCase();
-    const group = [...root.querySelectorAll('.Group')].find((item) => norm(item.querySelector('.Label')?.textContent) === 'linked members');
+    const clean = (value) => (value || '').replace(/\s+/g, ' ').trim();
+    const groups = [...root.querySelectorAll('.Group')];
+    const group = groups.find((item) => norm(item.querySelector('.Label')?.textContent) === 'linked members');
     const matches = group ? [...group.querySelectorAll('icon-label')].filter((item) => (
       norm(item.querySelector('.IconLabel-text')?.textContent) === norm(target)
     )) : [];
-    if (matches.length !== 1) return false;
-    matches[0].click();
-    return true;
+    if (matches.length === 1) {
+      matches[0].click();
+      return { selected: true };
+    }
+    // Diagnostics only: what the picker actually offered (group titles and member names).
+    return {
+      selected: false,
+      groups: groups.map((item) => clean(item.querySelector('.Label')?.textContent)).filter(Boolean).slice(0, 10),
+      linked: group ? [...group.querySelectorAll('.IconLabel-text')].map((item) => clean(item.textContent)).slice(0, 20) : null,
+      matches: matches.length,
+      notice: clean(root.innerText).match(/[^.\n]*(limit|maximum|expired|not eligible|membership|already)[^.\n]*/i)?.[0]?.slice(0, 160) || null,
+    };
   }, name);
-  if (!selected) throw new Error('Required linked member was not found uniquely');
+  if (!result.selected) {
+    const detail = [
+      `groups=[${(result.groups || []).join(', ')}]`,
+      `linked=${result.linked ? `[${result.linked.join(', ')}]` : 'none'}`,
+      `matches=${result.matches}`,
+      result.notice ? `notice="${result.notice}"` : '',
+    ].filter(Boolean).join('; ');
+    throw new Error(`Required linked member was not found uniquely (${detail})`);
+  }
 }
 
 export function normalizeMemberNames(rows) {

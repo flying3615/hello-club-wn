@@ -13,10 +13,10 @@ export const RECURRING_TASKS = {
     id: 'weekend',
     label: '周末',
     weekdays: ['Saturday', 'Sunday'],
-    start: '08:00',
-    end: '10:00',
-    // Any court(s): one court 08:00–10:00, else two courts covering it, else the longest
-    // time from 08:00, else the longest (up to 2h) later start before the 13:00 peak.
+    start: '10:00',
+    end: '12:00',
+    // Any court(s): one court 10:00–12:00, else two courts covering it, else the longest
+    // time from 10:00, else the longest (up to 2h) later start before the 13:00 peak.
     flexible: true,
     runTime: { hour: 6, minute: 57 },
     launchdLabel: 'com.hermes.hello-club.weekend',

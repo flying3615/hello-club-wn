@@ -35,6 +35,16 @@ Check the endpoint without exposing credentials:
 curl http://127.0.0.1:9223/json/version
 ```
 
+## After a restart
+
+Run once after setting things up (and any time something looks off):
+
+```bash
+npm run restore
+```
+
+It opens the dedicated Chrome with the debugging port if it is not running, installs or reloads the weekend, Monday, panel and dispatcher LaunchAgents when they are missing or differ from `state/launchd/*.plist` (a booking run in progress is never interrupted), checks the 06:56 `pmset` wake (it only prints the `sudo` command if it is missing), and installs a login item (`com.hermes.hello-club.restore`) that runs the same script at every login. After a restart, logging in to macOS is then enough; Hello Club sign-in is kept in the Chrome profile unless the site's own session has expired. Its output goes to `state/launchd/logs/com.hermes.hello-club.restore.out.log`.
+
 ## Read-only inspection
 
 Inspecting a date reads availability only; it does not select a slot, open a payment flow, create, cancel, or remove a booking.

@@ -14,7 +14,8 @@
     "arm:wake": "node src/arm-rtc-wake.mjs",
     "schedule:job": "node src/schedule-job.mjs",
     "panel": "node src/control-panel-server.mjs",
-    "create:recurring": "node src/create-recurring-agents.mjs"
+    "create:recurring": "node src/create-recurring-agents.mjs",
+    "restore": "bash scripts/restore.sh"
   },
   "dependencies": {
     "playwright": "^1.58.0"

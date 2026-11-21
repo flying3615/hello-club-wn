@@ -84,7 +84,7 @@ export async function submitFlexiblePlan({
   const blocked = [];
   let lastError = null;
   let tier = null;
-  // What every court looked like when the (first successful) plan was made.
+  // What every court looked like at the first plan (the opening view), for the report.
   let courts = null;
   const bookedMinutes = () => booked.reduce((total, item) => total + toMinutes(item.segment.end) - toMinutes(item.segment.start), 0);
 
@@ -106,8 +106,11 @@ export async function submitFlexiblePlan({
       }
       tier = plan.tier;
       next = plan.segments[0];
-      courts = explainCourts(usable, { windowStart: job.start, windowEnd: job.end, latestEnd, courtOrder: job.courtOrder });
-      log({ status: 'flexible_plan', tier: plan.tier, segments: plan.segments, courts });
+      const explained = explainCourts(usable, { windowStart: job.start, windowEnd: job.end, latestEnd, courtOrder: job.courtOrder });
+      // The report keeps the first plan's view: what was free at the opening, before
+      // any failed attempt let other members take courts. Every replan is still logged.
+      courts ??= explained;
+      log({ status: 'flexible_plan', tier: plan.tier, segments: plan.segments, courts: explained });
     } else {
       next = planContinuation(usable, {
         from: booked.at(-1).segment.end, remainingMinutes: windowMinutes - bookedMinutes(), latestEnd, courtOrder: job.courtOrder,

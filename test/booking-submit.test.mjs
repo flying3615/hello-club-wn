@@ -41,7 +41,7 @@ test('waits for the final confirmation action before reviewing the booking', asy
   assert.deepEqual(calls, [
     { selector: 'button' },
     { options: { hasText: 'CONFIRM BOOKING' } },
-    { waitFor: { state: 'visible', timeout: 5_000 } },
+    { waitFor: { state: 'visible', timeout: 15_000 } },
   ]);
 });
 

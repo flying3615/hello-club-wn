@@ -273,8 +273,12 @@ export async function readFinalReviewMemberNames(modal) {
 }
 
 
+// At the 07:00 rush each dialog step can take several seconds to render (2026-11-22:
+// the CONFIRM BOOKING button missed a 5s wait), so the dialog waits are generous.
+const DIALOG_STEP_TIMEOUT_MS = 10_000;
+
 export async function waitForFinalReview(modal) {
-  await modal.locator('button').filter({ hasText: 'CONFIRM BOOKING' }).waitFor({ state: 'visible', timeout: 5_000 });
+  await modal.locator('button').filter({ hasText: 'CONFIRM BOOKING' }).waitFor({ state: 'visible', timeout: 15_000 });
 }
 
 export async function revealSlot(slot) {
@@ -373,7 +377,7 @@ export async function submitBooking({
     mark('slot_clicked', { court, start: job.start, end: job.end });
     await selectRenderedSlotRange({ startSlot, endSlot, singleSlot, assertDeadline });
     const modal = visibleModal(page);
-    await modal.waitFor({ state: 'visible', timeout: 5_000 });
+    await modal.waitFor({ state: 'visible', timeout: DIALOG_STEP_TIMEOUT_MS });
     verifySelection(await modal.innerText(), job, court);
 
     await modal.locator('select-box .InputWrapper').click();
@@ -386,7 +390,7 @@ export async function submitBooking({
     await pause(250);
 
     const members = visibleModal(page);
-    await members.waitFor({ state: 'visible', timeout: 5_000 });
+    await members.waitFor({ state: 'visible', timeout: DIALOG_STEP_TIMEOUT_MS });
     await chooseLinkedMember(members, job.participants[1]);
     verifyExactParticipantSet(await readSelectedMemberNames(members), job.participants);
     assertDeadline();
@@ -394,7 +398,7 @@ export async function submitBooking({
     await pause(300);
 
     review = visibleModal(page);
-    await review.waitFor({ state: 'visible', timeout: 5_000 });
+    await review.waitFor({ state: 'visible', timeout: DIALOG_STEP_TIMEOUT_MS });
     await waitForFinalReview(review);
     verifyExactParticipantSet(await readFinalReviewMemberNames(review), job.participants);
     verifyFinalReview(await review.innerText(), job, court);

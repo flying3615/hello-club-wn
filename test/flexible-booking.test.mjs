@@ -252,3 +252,17 @@ test('the flexible result carries the court explanation from planning', async ()
   assert.equal(result.courts[0].note, '08:00 起只空到 09:00');
   assert.ok(logs.find((entry) => entry.status === 'flexible_plan').courts.length === 6);
 });
+
+test('the report keeps the court view from the first plan, not a later replan', async () => {
+  const first = makeGrid({ 'Court 6': [['08:00', '10:00']], 'Court 5': [['08:00', '10:00']] });
+  const afterFailure = makeGrid({ 'Court 5': [['08:00', '10:00']] });
+  const { options } = harness({
+    grids: [first, afterFailure],
+    submitBehaviour: ({ court }) => { if (court === 'Court 6') throw new PreConfirmBookingError(court, new Error('slow dialog')); },
+  });
+  const order = ['Court 6', 'Court 5', 'Court 4', 'Court 3', 'Court 2', 'Court 1'];
+  const result = await submitFlexiblePlan({ ...options, job: { ...options.job, courtOrder: order } });
+  assert.equal(result.segments[0].court, 'Court 5');
+  assert.equal(result.courts[0].court, 'Court 6');
+  assert.equal(result.courts[0].note, '08:00–10:00 整段空');
+});

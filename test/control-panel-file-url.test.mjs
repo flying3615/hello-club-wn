@@ -16,6 +16,7 @@ test('leads with the next opening, recurring tasks and upcoming bookings; detail
   const order = ['id="hero"', 'id="tasks"', 'id="upcoming"', 'id="result"', 'id="past"', 'id="activity"'].map((needle) => html.indexOf(needle));
   assert.ok(order.every((index, i) => index > 0 && (i === 0 || index > order[i - 1])), String(order));
   assert.match(html, /<details class="more">\s*<summary>上次结果/);
+  assert.match(html, /id="result-brief"/);
   assert.doesNotMatch(html, /<details class="more" open/);
   assert.match(html, /function lanesHtml\(/);
   assert.match(html, /setInterval\(refresh, 60_000\)/);

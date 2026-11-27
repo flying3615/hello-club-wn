@@ -95,6 +95,8 @@
     .result-top .verdict.bad { color: var(--bad); }
     .result-top .date { color: var(--soft); }
     .result-copy { padding: 0 20px; color: var(--soft); font-size: 14px; max-width: 70ch; }
+    .result-brief { margin: 10px 2px 0; padding: 10px 14px; border-left: 3px solid var(--bad); background: var(--lane); color: var(--ink); font-size: 13px; line-height: 1.55; }
+    .result-brief b { color: var(--bad); }
     .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 20px 0; }
     .chip { border-radius: 6px; padding: 5px 10px; background: var(--booked); color: var(--surface); font-size: 14px; font-weight: 600; }
     .chip small { font-weight: 400; opacity: .85; margin-left: 6px; }
@@ -242,6 +244,7 @@
         <summary>上次结果 <span id="result-aside"></span></summary>
         <div id="result"></div>
       </details>
+      <p class="result-brief" id="result-brief" hidden></p>
       <details class="more">
         <summary>历史预约 <span id="past-aside"></span></summary>
         <div id="past"></div>
@@ -407,8 +410,11 @@
       const task = mainTask(status);
       const report = task?.lastReport;
       const el = $('#result');
+      const brief = $('#result-brief');
       if (!report) {
         $('#result-aside').textContent = '';
+        brief.hidden = true;
+        brief.textContent = '';
         el.innerHTML = '<div class="empty">还没有运行过。第一次运行后，这里会画出订到的场地和时段。</div>';
         return;
       }
@@ -428,6 +434,14 @@
         top = `<span class="verdict bad">没有订到</span><span class="date">${esc(dayLabel(report.targetDate))}</span>`;
         copy = ex ? `${ex.reason} ${ex.action}` : (report.error || '');
         diagnosis = diagnose(window, report.adjacent?.runs || []);
+      }
+      if (report.status === 'success') {
+        brief.hidden = true;
+        brief.textContent = '';
+      } else {
+        brief.hidden = false;
+        const reason = report.explanation?.reason || copy || '上次没有订到。';
+        brief.innerHTML = `<b>上次没订到：</b>${esc(reason)}${diagnosis ? ` ${esc(diagnosis)}` : ''}`;
       }
       const chips = segments.length ? `<div class="chips">${segments.map((s) => `<span class="chip">${esc(courtName(s.court))} ${esc(s.start)}–${esc(s.end)}${s.paymentStatus ? `<small>${esc(PAY[s.paymentStatus] || '')}</small>` : ''}</span>`).join('')}</div>` : '';
       // Why this court: every court's free time when the plan was made, in priority order.

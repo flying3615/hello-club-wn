@@ -1,10 +1,10 @@
 // Flexible weekend planning: which court(s) and times to book from one scanned grid.
 //
-// Preference order (job window is e.g. 08:00–10:00, target = its length):
+// Preference order (job window is e.g. 11:00–13:00, target = its length):
 //   1. Plans starting at the window start: longest total (capped at the target), then
 //      fewer bookings (one court beats a court switch), then court priority.
 //      This covers "one court for the whole window", "two courts covering the whole
-//      window", and "longest continuous time from 08:00, even if short".
+//      window", and "longest continuous time from 11:00, even if short".
 //   2. Only if no court is free at the window start: plans starting later, longest total
 //      (capped at the target), then fewer bookings, then earliest start, then court priority.
 // A plan has at most `maxSegments` contiguous bookings and never crosses `latestEnd`

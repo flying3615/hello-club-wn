@@ -8,12 +8,12 @@ test('targets the same weekday seven days ahead', () => {
   assert.throws(() => targetDateFor(new Date('2026-11-12T06:54:00+13:00')), /Saturday or Sunday/i);
 });
 
-test('builds a flexible 10:30-12:30 weekend job for the next opening', () => {
+test('builds a flexible 11:00-13:00 weekend job for the next opening', () => {
   const job = buildWeekendJob({ now: new Date('2026-11-14T06:54:00+13:00') });
-  assert.equal(job.id, '2026-11-21-1030');
+  assert.equal(job.id, '2026-11-21-1100');
   assert.equal(job.date, '2026-11-21');
-  assert.equal(job.start, '10:30');
-  assert.equal(job.end, '12:30');
+  assert.equal(job.start, '11:00');
+  assert.equal(job.end, '13:00');
   assert.equal(job.flexible, true);
   assert.equal(job.openAt, '2026-11-13T18:00:00.000Z');
   assert.equal(job.prepareAt, '2026-11-13T17:57:00.000Z');

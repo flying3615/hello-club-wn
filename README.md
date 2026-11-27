@@ -158,16 +158,16 @@ Two independent LaunchAgents run the same protected `execute` flow:
 | Task | Launch time | Target | Fixed interval |
 | --- | --- | --- | --- |
 | `com.hermes.hello-club.monday` | Monday **06:57** | next Monday | **15:30–17:00** |
-| `com.hermes.hello-club.weekend` | Saturday/Sunday **06:57** | same weekday + 7 days | **10:30–12:30, flexible** (see below) |
+| `com.hermes.hello-club.weekend` | Saturday/Sunday **06:57** | same weekday + 7 days | **11:00–13:00, flexible** (see below) |
 
 ### Flexible weekend booking
 
 Weekend courts are sometimes partly taken by events, so the weekend job (`flexible: true`) books the best available time instead of one fixed court. After the opening it reads the grid once and picks, in order:
 
-1. **One court for the whole 10:30–12:30**, in court priority order.
-2. **Two courts that together cover 10:30–12:30** (e.g. Court 6 10:30–11:30 + Court 5 11:30–12:30). This is two separate Hello Club bookings; never more than two.
-3. **The longest continuous time from 10:30** (at most two bookings), even if it is shorter than 1.5 hours.
-4. **If no court is free at 10:30 at all:** the longest later time up to two hours (fewer bookings first, then the earliest start), always ending by the 13:00 weekend peak.
+1. **One court for the whole 11:00–13:00**, in court priority order.
+2. **Two courts that together cover 11:00–13:00** (e.g. Court 6 11:00–12:00 + Court 5 12:00–13:00). This is two separate Hello Club bookings; never more than two.
+3. **The longest continuous time from 11:00** (at most two bookings), even if it is shorter than 1.5 hours.
+4. **If no court is free at 11:00 at all:** the longest later time up to two hours (fewer bookings first, then the earliest start), always ending by the 13:00 weekend peak.
 
 Both bookings are submitted back to back; remote-calendar verification of each runs afterwards, and each booking keeps its own confirmation fence until it is verified. The second booking re-reads the grid first and, if its court was taken, uses another court from the exact end of the first booking. A failure on the second booking never discards the first. Before any submission (including retries) the job refuses to book again when these participants already hold time on that date before 13:00, and an unresolved fence from an earlier attempt blocks new submissions until it is reconciled.
 
